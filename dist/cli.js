@@ -48,7 +48,7 @@ program
 program
     .name("ai-doc-agent")
     .description("AI-powered documentation generator")
-    .version("0.1.0");
+    .version("0.1.12");
 program
     .command("generate")
     .option("--since <commit>", "Only analyze changes since commit")
@@ -58,12 +58,16 @@ program
     .option("--max-chars <n>", "Max characters included per LLM request", "60000")
     .option("--module <name>", "Only generate docs for a specific module")
     .option("--max-modules <n>", "Max modules to generate in one run", "3")
+    .option("--vietnamese", "Generate Vietnamese version alongside English")
+    .option("--language <lang>", "Generate docs in specific language (en|vi)", "en")
     .action(async (opts) => {
     // normalize options
     const only = String(opts.only ?? "all");
     const maxFiles = Number(opts.maxFiles ?? 8);
     const maxChars = Number(opts.maxChars ?? 60000);
     const maxModules = Number(opts.maxModules ?? 3);
+    const vietnamese = Boolean(opts.vietnamese);
+    const language = String(opts.language ?? "en");
     await (0, generate_1.generateDocs)({
         since: opts.since,
         output: opts.output,
@@ -72,6 +76,8 @@ program
         maxChars: Number.isFinite(maxChars) ? maxChars : 60000,
         module: opts.module ? String(opts.module) : undefined,
         maxModules: Number.isFinite(maxModules) ? maxModules : 3,
+        vietnamese,
+        language: language === "vi" ? "vi" : "en",
     });
 });
 program.parse();

@@ -1,6 +1,6 @@
 {
   "name": "@khiem_enhance/ai-doc-agent",
-  "version": "0.1.11",
+  "version": "0.1.13",
   "description": "AI-powered documentation generator from source code",
   "license": "MIT",
   "bin": {
@@ -20,9 +20,14 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@khiem_enhance/ai-doc-agent": "^0.1.13",
     "commander": "^11.0.0",
     "dotenv": "^16.0.0",
     "fast-glob": "^3.3.0",
     "openai": "^4.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

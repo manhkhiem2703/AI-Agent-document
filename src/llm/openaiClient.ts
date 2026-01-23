@@ -1,36 +1,53 @@
 import OpenAI from "openai";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 // Support multiple AI providers
 const provider = process.env.AI_PROVIDER || "openai";
-const apiKey = process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY;
 
-if (!apiKey && provider !== "ollama") {
-  throw new Error(
-    "Missing API key.\n" +
+// Initialize clients based on provider
+let openaiClient: OpenAI | null = null;
+let geminiClient: GoogleGenerativeAI | null = null;
+
+if (provider === "gemini") {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "Missing GEMINI_API_KEY.\n" +
+      "Get free API key at: https://makersuite.google.com/app/apikey\n" +
+      "Then set: export GEMINI_API_KEY=\"your-key\"\n"
+    );
+  }
+  geminiClient = new GoogleGenerativeAI(apiKey);
+} else {
+  const apiKey = process.env.OPENAI_API_KEY || process.env.GROQ_API_KEY;
+  
+  if (!apiKey && provider !== "ollama") {
+    throw new Error(
+      "Missing API key.\n" +
       "For OpenAI: export OPENAI_API_KEY=\"sk-xxxx\"\n" +
       "For Groq: export GROQ_API_KEY=\"gsk_xxxx\"\n" +
       "For Gemini: export GEMINI_API_KEY=\"xxxx\"\n" +
       "For Ollama: export AI_PROVIDER=\"ollama\"\n"
-  );
+    );
+  }
+
+  // Initialize OpenAI-compatible client
+  if (provider === "groq") {
+    openaiClient = new OpenAI({
+      apiKey: process.env.GROQ_API_KEY,
+      baseURL: "https://api.groq.com/openai/v1"
+    });
+  } else if (provider === "ollama") {
+    openaiClient = new OpenAI({
+      apiKey: "ollama", // dummy key for ollama
+      baseURL: "http://localhost:11434/v1"
+    });
+  } else {
+    openaiClient = new OpenAI({ apiKey });
+  }
 }
 
-// Initialize client based on provider
-let client: OpenAI;
-if (provider === "groq") {
-  client = new OpenAI({
-    apiKey: process.env.GROQ_API_KEY,
-    baseURL: "https://api.groq.com/openai/v1"
-  });
-} else if (provider === "ollama") {
-  client = new OpenAI({
-    apiKey: "ollama", // dummy key for ollama
-    baseURL: "http://localhost:11434/v1"
-  });
-} else {
-  client = new OpenAI({ apiKey });
-}
-
-export const openai = client;
+export const openai = openaiClient;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -55,11 +72,25 @@ export async function askLLM(prompt: string, maxRetries = 5) {
   let attempt = 0;
   while (true) {
     try {
-      const res = await openai.chat.completions.create({
+      // Handle Gemini separately
+      if (provider === "gemini" && geminiClient) {
+        const geminiModel = geminiClient.getGenerativeModel({ model });
+        const result = await geminiModel.generateContent(prompt);
+        const response = await result.response;
+        return response.text();
+      }
+      
+      // Handle OpenAI-compatible providers
+      if (!openaiClient) {
+        throw new Error("OpenAI client not initialized");
+      }
+      
+      const res = await openaiClient.chat.completions.create({
         model,
         messages: [{ role: "user", content: prompt }],
       });
       return res.choices[0].message.content ?? "";
+      
     } catch (err: any) {
       attempt++;
 
@@ -80,6 +111,7 @@ export async function askLLM(prompt: string, maxRetries = 5) {
               "",
               "Fix suggestions:",
               "- Switch to free provider:",
+              "  export AI_PROVIDER=gemini (get free key: https://makersuite.google.com/app/apikey)",
               "  export AI_PROVIDER=ollama (run: ollama pull llama3.1:8b)",
               "  export AI_PROVIDER=groq (get free key: https://console.groq.com)",
               "- Reduce input size:",

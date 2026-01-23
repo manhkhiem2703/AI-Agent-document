@@ -29,6 +29,8 @@ export async function generateDocs(options: {
   maxChars: number;
   module?: string;
   maxModules: number;
+  vietnamese?: boolean;
+  language?: "en" | "vi";
 }) {
   const root = process.cwd();
 
@@ -40,6 +42,21 @@ export async function generateDocs(options: {
   const maxFiles = Math.max(1, options.maxFiles ?? 8);
   const maxChars = Math.max(5_000, options.maxChars ?? 60_000);
   const maxModules = Math.max(1, options.maxModules ?? 3);
+  const vietnamese = options.vietnamese || options.language === "vi";
+  const language = options.language || "en";
+
+  // Helper function to generate Vietnamese version
+  async function generateVietnameseVersion(englishContent: string, docType: string): Promise<string> {
+    const { askLLM } = await import("../llm/openaiClient");
+    
+    const prompt = `Translate the following ${docType} documentation from English to Vietnamese. 
+Keep the markdown formatting, code blocks, and technical terms. 
+Make it natural Vietnamese while maintaining technical accuracy:
+
+${englishContent}`;
+
+    return await askLLM(prompt);
+  }
 
   // Rank files globally for architecture (better signal, lower token)
   const rankedAll = rankFiles(allFiles, root);
@@ -68,8 +85,24 @@ export async function generateDocs(options: {
       console.log("🧠 Cache miss: architecture (generated)");
     }
 
-    writeDoc(options.output, "architecture.md", architecture);
-    console.log("📄 Architecture doc generated");
+    // Generate English version
+    const filename = language === "vi" ? "architecture.vi.md" : "architecture.md";
+    if (language === "vi") {
+      // Generate Vietnamese directly
+      const viArchitecture = await generateArchitectureDoc(tree, architecturePayload, "vi");
+      writeDoc(options.output, filename, viArchitecture);
+    } else {
+      writeDoc(options.output, filename, architecture);
+    }
+    
+    // Generate Vietnamese version if requested
+    if (vietnamese && language === "en") {
+      const viArchitecture = await generateVietnameseVersion(architecture, "architecture");
+      writeDoc(options.output, "architecture.vi.md", viArchitecture);
+      console.log("📄 Architecture doc generated (Vietnamese)");
+    }
+    
+    console.log(`📄 Architecture doc generated${language === "vi" ? " (Vietnamese)" : ""}`);
   }
 
   // ---------- Modules ----------
@@ -106,8 +139,24 @@ export async function generateDocs(options: {
         console.log(`🧠 Cache miss: module ${moduleName} (generated)`);
       }
 
-      writeDoc(path.join(options.output, "modules"), `${moduleName}.md`, doc);
-      console.log(`📄 Module doc generated: ${moduleName}`);
+      // Generate English version
+      const filename = language === "vi" ? `${moduleName}.vi.md` : `${moduleName}.md`;
+      if (language === "vi") {
+        // Generate Vietnamese directly
+        const viDoc = await generateModuleDocs(moduleName, fileList, modulePayload, "vi");
+        writeDoc(path.join(options.output, "modules"), filename, viDoc);
+      } else {
+        writeDoc(path.join(options.output, "modules"), filename, doc);
+      }
+
+      // Generate Vietnamese version if requested
+      if (vietnamese && language === "en") {
+        const viDoc = await generateVietnameseVersion(doc, "module");
+        writeDoc(path.join(options.output, "modules"), `${moduleName}.vi.md`, viDoc);
+        console.log(`📄 Module doc generated: ${moduleName} (Vietnamese)`);
+      }
+
+      console.log(`📄 Module doc generated: ${moduleName}${language === "vi" ? " (Vietnamese)" : ""}`);
     }
 
     if (entries.length > limitedEntries.length) {
