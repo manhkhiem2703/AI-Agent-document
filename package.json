@@ -1,6 +1,6 @@
 {
   "name": "@khiem_enhance/ai-doc-agent",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "AI-powered documentation generator from source code",
   "license": "MIT",
   "bin": {
