@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+require("dotenv/config");
 const commander_1 = require("commander");
 const generate_1 = require("./commands/generate");
 const program = new commander_1.Command();
@@ -12,5 +13,20 @@ program
     .command("generate")
     .option("--since <commit>", "Only analyze changes since commit")
     .option("--output <dir>", "Docs output directory", "docs")
-    .action(generate_1.generateDocs);
+    .option("--only <part>", "architecture|modules|all", "all")
+    .option("--max-files <n>", "Max files included per LLM request", "8")
+    .option("--max-chars <n>", "Max characters included per LLM request", "60000")
+    .action(async (opts) => {
+    // normalize options
+    const only = String(opts.only ?? "all");
+    const maxFiles = Number(opts.maxFiles ?? 8);
+    const maxChars = Number(opts.maxChars ?? 60000);
+    await (0, generate_1.generateDocs)({
+        since: opts.since,
+        output: opts.output,
+        only: only ?? "all",
+        maxFiles: Number.isFinite(maxFiles) ? maxFiles : 8,
+        maxChars: Number.isFinite(maxChars) ? maxChars : 60000,
+    });
+});
 program.parse();

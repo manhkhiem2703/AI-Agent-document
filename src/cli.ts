@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "dotenv/config";
 
 import { Command } from "commander";
 import { generateDocs } from "./commands/generate";
@@ -14,6 +15,22 @@ program
   .command("generate")
   .option("--since <commit>", "Only analyze changes since commit")
   .option("--output <dir>", "Docs output directory", "docs")
-  .action(generateDocs);
+  .option("--only <part>", "architecture|modules|all", "all")
+  .option("--max-files <n>", "Max files included per LLM request", "8")
+  .option("--max-chars <n>", "Max characters included per LLM request", "60000")
+  .action(async (opts) => {
+    // normalize options
+    const only = String(opts.only ?? "all");
+    const maxFiles = Number(opts.maxFiles ?? 8);
+    const maxChars = Number(opts.maxChars ?? 60000);
+
+    await generateDocs({
+      since: opts.since,
+      output: opts.output,
+      only: (only as any) ?? "all",
+      maxFiles: Number.isFinite(maxFiles) ? maxFiles : 8,
+      maxChars: Number.isFinite(maxChars) ? maxChars : 60000,
+    });
+  });
 
 program.parse();
