@@ -1,24 +1,40 @@
 {
   "name": "@khiem_enhance/ai-doc-agent",
-  "version": "0.1.1",
+  "version": "0.1.13",
   "description": "AI-powered documentation generator from source code",
   "license": "MIT",
   "bin": {
-    "ai-doc-agent": "dist/cli.js"
+    "ai-doc-agent": "dist/cli.js",
+    "doc-agent-server": "dist/server/index.js"
   },
   "main": "dist/cli.js",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "start:server": "npm run build && node dist/server/index.js start",
+    "dev:server": "npm run build && node dist/server/index.js start --port 3001"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "@google/generative-ai": "^0.24.1",
+    "@khiem_enhance/ai-doc-agent": "^0.1.13",
+    "@types/express": "^5.0.6",
+    "chokidar": "^5.0.0",
     "commander": "^11.0.0",
     "dotenv": "^16.0.0",
+    "express": "^5.2.1",
     "fast-glob": "^3.3.0",
     "openai": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/chokidar": "^1.7.5",
+    "typescript": "^5.9.3"
   }
 }

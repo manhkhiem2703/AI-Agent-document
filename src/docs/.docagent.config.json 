@@ -1,0 +1,8 @@
+{
+  "branches": {
+    "mode": "allow",
+    "allow": ["main", "develop", "release/*"],
+    "deny": ["feature/*"]
+  },
+  "outputDir": "docs/generated"
+}

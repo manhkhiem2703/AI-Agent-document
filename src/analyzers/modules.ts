@@ -3,8 +3,13 @@ import { askLLM } from "../llm/openaiClient";
 export async function generateModuleDocs(
   moduleName: string,
   fileList: string,
-  sourceCode: string
+  sourceCode: string,
+  language: "en" | "vi" = "en"
 ) {
+  const languageInstruction = language === "vi" 
+    ? "Write the documentation in Vietnamese. Use natural Vietnamese while keeping technical terms accurate."
+    : "Write the documentation in English.";
+
   const prompt = `
 You are an AI Documentation Agent.
 
@@ -12,6 +17,7 @@ RULES:
 - Code is the single source of truth
 - Do NOT invent features
 - If unclear, explicitly mark assumptions
+- ${languageInstruction}
 
 GOAL:
 Generate documentation for ONE module / feature.
