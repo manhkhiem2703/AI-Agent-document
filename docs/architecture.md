@@ -1,73 +1,71 @@
-# Architecture Overview
+The `ai-doc-agent` is a Command Line Interface (CLI) tool designed to automate the generation of project documentation (architecture and module-level) using Large Language Models (LLMs). It interacts with various AI providers, scans project files, and organizes the output into markdown documents.
 
-This document provides a high-level overview of the project's architecture, outlining its core components and their interactions. The project appears to be an AI-powered documentation agent designed to generate and manage documentation, primarily from source code.
+## Architecture Overview
 
-## 1. Project Purpose
+The `ai-doc-agent` follows a modular architecture, clearly separating concerns like CLI handling, file scanning, AI interaction, caching, and document writing.
 
-The primary goal of this project is to automate the generation of documentation. It leverages source code analysis, Git integration, and Large Language Models (LLMs) to produce comprehensive documentation, outputted in Markdown format.
+### 1. CLI and Command Execution
+*   **`src/cli.ts`**: This is the main entry point of the application. It uses the `commander` library to define and parse CLI commands and options. It orchestrates the execution of either the `doctor` or `generate` commands based on user input.
+*   **`src/commands/doctor.ts`**: Implements the `doctor` command. Its responsibility is to perform pre-flight checks, verifying the Node.js environment, the presence and validity of required API keys (e.g., `OPENAI_API_KEY`), and connectivity to the configured AI service.
+*   **`src/commands/generate.ts`**: Implements the `generate` command. This is the core orchestrator for documentation generation. It coordinates all other components (scanners, analyzers, LLM client, cache, writers) to produce the desired documentation.
 
-## 2. Core Components
+### 2. Configuration and Environment
+*   **`src/config/env.ts`**: Handles environment variable loading and provides a centralized place to access configuration values such as API keys and the default LLM model. It leverages `dotenv` for environment variable management.
 
-The system is structured into several distinct components, each responsible for a specific set of functionalities.
+### 3. File Scanning and Preparation
+This set of modules is responsible for identifying, reading, and organizing relevant source code files.
+*   **`src/git/gitUtils.ts`**: Provides utilities to interact with Git, specifically to identify files that have changed since a particular commit. This enables "incremental" documentation generation.
+*   **`src/scanner/fileScanner.ts`**: Scans the entire project directory to discover relevant source code files (e.g., `.ts`, `.tsx`, `.js`, `.jsx`).
+*   **`src/scanner/contentReader.ts`**: A simple utility to read the content of a given file.
+*   **`src/scanner/moduleDetector.ts`**: Analyzes the file structure and content to identify logical modules or feature areas within the project, which are then documented independently.
+*   **`src/scanner/fileRanker.ts`**: Prioritizes or ranks files based on certain criteria (not detailed in provided code, but implied purpose is to select the most relevant files for LLM input within token limits). This helps in building focused payloads for the LLM.
 
-### 2.1 Command-Line Interface (CLI)
+### 4. LLM Interaction Layer
+This layer abstracts away the complexities of interacting with different Large Language Models.
+*   **`src/llm/openaiClient.ts`**: Manages the connection and communication with various LLM providers (OpenAI, Groq, Ollama (OpenAI-compatible), and Google Gemini). It dynamically initializes the correct client based on the `AI_PROVIDER` environment variable. It includes robust error handling, specifically for rate limiting (HTTP 429 errors), with exponential backoff and retry mechanisms.
 
-*   **`src/cli.ts`**: The main entry point for interacting with the application via the command line. It orchestrates the execution of various commands.
-*   **`src/commands/doctor.ts`**: Implements a diagnostic or health-check command, likely for verifying the environment or system setup.
-*   **`src/commands/generate.ts`**: Implements the core command for initiating the documentation generation process.
+### 5. Documentation Analyzers
+These modules are responsible for crafting the specific prompts for the LLM based on the type of documentation requested.
+*   **`src/analyzers/architecture.ts`**: Formulates the prompt for generating the high-level architecture overview. It takes the project structure and selected source code files as input.
+*   **`src/analyzers/modules.ts`**: Formulates the prompt for generating documentation for a specific module. It includes the module name, a list of its files, and their source code.
 
-### 2.2 Configuration
+### 6. Caching Mechanism
+*   **`src/cache/docCache.ts`**: Implements a caching system to store previously generated documentation. It uses SHA1 hashes of the input (kind, name, file list, payload) as cache keys. This prevents redundant LLM calls for unchanged source code, improving efficiency and reducing costs.
 
-*   **`src/config/env.ts`**: Manages environment-specific configurations. It loads environment variables (e.g., `OPENAI_API_KEY`) using `dotenv` and provides access to crucial settings such as the OpenAI API key and the desired LLM model (defaulting to `gpt-4.1-mini`).
+### 7. Documentation Writers
+*   **`src/writers/markdownWriter.ts`**: Responsible for taking the generated markdown content from the LLM and writing it to files in the specified output directory. It also handles creating subdirectories (e.g., for module documentation).
 
-### 2.3 Git Utilities
+## Data Flow and Execution (Generate Command)
 
-*   **`src/git/gitUtils.ts`**: Provides utility functions for interacting with Git repositories.
-    *   `getChangedFiles(since?: string)`: Identifies files that have changed since a specified Git reference (e.g., a commit hash or branch). It specifically filters for TypeScript, TSX, JavaScript, and JSX files. This is crucial for focused or incremental documentation generation.
+1.  **Initialization**: The `generateDocs` function in `src/commands/generate.ts` receives user options (e.g., `since`, `output`, `only`, `maxFiles`, `language`).
+2.  **File Gathering**:
+    *   If `since` option is provided, `gitUtils.ts` is used to get changed files.
+    *   Otherwise, `fileScanner.ts` scans the entire project.
+3.  **File Ranking**: `fileRanker.ts` processes the collected files.
+4.  **Payload Construction**: `buildPayload` in `src/commands/generate.ts` reads content for a subset of ranked files (`contentReader.ts`) and truncates it based on `maxFiles` and `maxChars` options to fit within LLM token limits.
+5.  **Architecture Documentation (if requested)**:
+    *   A cache key is generated (`docCache.ts`).
+    *   The cache is checked (`docCache.ts`).
+    *   If not cached, `analyzers/architecture.ts` is called with the project tree and the constructed payload.
+    *   `analyzers/architecture.ts` sends the prompt to `llm/openaiClient.ts`.
+    *   The LLM response is received, cached, and then written to `architecture.md` (or `architecture.vi.md`) by `markdownWriter.ts`.
+    *   If `vietnamese` option is enabled and `language` is English, the English content is translated to Vietnamese using the LLM.
+6.  **Module Documentation (if requested)**:
+    *   `moduleDetector.ts` identifies logical modules.
+    *   The agent iterates through detected modules (respecting `maxModules` and `module` options).
+    *   For each module:
+        *   Its files are ranked (`fileRanker.ts`) and a payload is built.
+        *   A cache key is generated, and the cache is checked.
+        *   If not cached, `analyzers/modules.ts` is called with the module details and payload.
+        *   `analyzers/modules.ts` sends the prompt to `llm/openaiClient.ts`.
+        *   The LLM response is received, cached, and then written to `<moduleName>.md` (or `<moduleName>.vi.md`) within a `modules` subdirectory by `markdownWriter.ts`.
+        *   If `vietnamese` option is enabled and `language` is English, the English content is translated to Vietnamese using the LLM.
+7.  **Completion**: The process finishes, informing the user about skipped modules if any.
 
-### 2.4 Scanner
+## External Integrations
 
-This component is responsible for identifying, reading, and processing source code files.
-
-*   **`src/scanner/fileScanner.ts`**: Scans the file system to discover relevant files.
-*   **`src/scanner/contentReader.ts`**: Reads the content of identified files.
-*   **`src/scanner/fileRanker.ts`**: (Assumption: This component likely assigns a relevance or importance score to files, possibly for prioritization in documentation generation or analysis).
-*   **`src/scanner/moduleDetector.ts`**: Identifies and extracts module-level information from the scanned source code.
-
-### 2.5 Analyzers
-
-These components process the data gathered by the scanner to extract meaningful insights.
-
-*   **`src/analyzers/architecture.ts`**: Analyzes the project's structure to infer and describe its overall architecture.
-*   **`src/analyzers/modules.ts`**: Analyzes individual modules, extracting details about their responsibilities, dependencies, and interfaces.
-
-### 2.6 LLM Integration
-
-*   **`src/llm/openaiClient.ts`**: Provides an interface for interacting with the OpenAI API. This component is responsible for sending prompts to and receiving responses from Large Language Models for tasks like content generation, summarization, or rephrasing, leveraging the configured `openaiKey` and `model`.
-
-### 2.7 Cache
-
-*   **`src/cache/docCache.ts`**: (Assumption: This component likely stores previously generated documentation fragments or analysis results to improve performance and avoid redundant processing).
-
-### 2.8 Writers
-
-*   **`src/writers/markdownWriter.ts`**: Responsible for formatting and outputting the generated documentation in Markdown format.
-
-## 3. High-Level Data Flow
-
-1.  A user invokes a command (e.g., `generate`) via the **CLI**.
-2.  The command utilizes **Git Utilities** to identify relevant changed source files, or scans the entire project.
-3.  The **Scanner** component then reads the content of these files, potentially ranks them, and detects modules within them.
-4.  The processed file and module data is passed to the **Analyzers** (e.g., `architecture.ts`, `modules.ts`) to extract architectural patterns and module-specific details.
-5.  Based on the analysis, prompts are constructed and sent to the **LLM Integration** component, which communicates with the OpenAI API.
-6.  The responses from the LLM, along with the analyzed data, might be stored in the **Cache** for future use.
-7.  Finally, the **Writers** component formats the generated content into Markdown and saves it as documentation.
-8.  Throughout this process, the **Configuration** component provides necessary settings like API keys and model names.
-
-## 4. Technology Stack (Inferred)
-
-*   **Primary Language**: TypeScript
-*   **Runtime**: Node.js
-*   **Version Control Integration**: Git
-*   **AI/ML**: OpenAI API (Large Language Models)
-*   **Configuration Management**: `dotenv`
+*   **Git**: Used for identifying changed files.
+*   **Commander.js**: For building the command-line interface.
+*   **Dotenv**: For loading environment variables.
+*   **OpenAI SDK / Google Generative AI SDK**: For interacting with various Large Language Models.
+*   **File System (fs)**: For reading source files, managing cache, and writing documentation output.
