@@ -1,13 +1,17 @@
 {
   "name": "@khiem_enhance/ai-doc-agent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "AI-powered documentation generator from source code",
   "license": "MIT",
   "bin": {
     "ai-doc-agent": "dist/cli.js"
   },
   "main": "dist/cli.js",
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "prepublishOnly": "npm run build"
