@@ -1,27 +1,24 @@
 {
-  "name": "ai-doc-agent",
-  "version": "1.0.0",
+  "name": "@khiem_enhance/ai-doc-agent",
+  "version": "0.1.1",
+  "description": "AI-powered documentation generator from source code",
+  "license": "MIT",
   "bin": {
     "ai-doc-agent": "dist/cli.js"
   },
-  "description": "",
-  "main": "index.js",
-"scripts": {
-    "dev": "ts-node src/cli.ts",
-    "build": "tsc"
+  "main": "dist/cli.js",
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "npm run build"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "commander": "^14.0.2",
-    "dotenv": "^17.2.3",
-    "fast-glob": "^3.3.3",
-    "openai": "^6.16.0"
-  },
-  "devDependencies": {
-    "@types/node": "^25.0.10",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "commander": "^11.0.0",
+    "dotenv": "^16.0.0",
+    "fast-glob": "^3.3.0",
+    "openai": "^4.0.0"
   }
 }
