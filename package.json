@@ -1,0 +1,27 @@
+{
+  "name": "ai-doc-agent",
+  "version": "1.0.0",
+  "bin": {
+    "ai-doc-agent": "dist/cli.js"
+  },
+  "description": "",
+  "main": "index.js",
+"scripts": {
+    "dev": "ts-node src/cli.ts",
+    "build": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "commander": "^14.0.2",
+    "dotenv": "^17.2.3",
+    "fast-glob": "^3.3.3",
+    "openai": "^6.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.10",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}
