@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doc Agent Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: #f6f8fa; 
+            color: #24292f;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .status { 
+            display: inline-block; 
+            padding: 4px 8px; 
+            border-radius: 12px; 
+            font-size: 12px; 
+            font-weight: 600;
+        }
+        .status.online { background: #d1f7d1; color: #0f5132; }
+        .status.offline { background: #f8d7da; color: #721c24; }
+        
+        .section { 
+            background: white; 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .section h2 { margin-bottom: 16px; color: #0969da; }
+        
+        .repo-card { 
+            border: 1px solid #d0d7de; 
+            border-radius: 6px; 
+            padding: 16px; 
+            margin-bottom: 12px;
+            transition: border-color 0.2s;
+        }
+        .repo-card:hover { border-color: #0969da; }
+        .repo-path { font-weight: 600; margin-bottom: 8px; }
+        .repo-config { 
+            font-size: 14px; 
+            color: #656d76; 
+            background: #f6f8fa; 
+            padding: 8px; 
+            border-radius: 4px; 
+            margin: 8px 0;
+        }
+        
+        .btn { 
+            padding: 8px 16px; 
+            border: 1px solid #d0d7de; 
+            border-radius: 6px; 
+            background: white; 
+            color: #24292f; 
+            cursor: pointer; 
+            text-decoration: none; 
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 14px;
+        }
+        .btn:hover { background: #f3f4f6; }
+        .btn.primary { background: #0969da; color: white; border-color: #0969da; }
+        .btn.primary:hover { background: #0860ca; }
+        .btn.danger { background: #da3633; color: white; border-color: #da3633; }
+        .btn.danger:hover { background: #b92c28; }
+        
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 4px; font-weight: 600; }
+        .form-group input { 
+            width: 100%; 
+            padding: 8px 12px; 
+            border: 1px solid #d0d7de; 
+            border-radius: 6px; 
+            font-size: 14px;
+        }
+        
+        .logs { 
+            background: #0d1117; 
+            color: #f0f6fc; 
+            padding: 16px; 
+            border-radius: 6px; 
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace; 
+            font-size: 13px; 
+            max-height: 300px; 
+            overflow-y: auto;
+        }
+        
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        
+        .badge { 
+            display: inline-block; 
+            padding: 2px 6px; 
+            border-radius: 12px; 
+            font-size: 11px; 
+            font-weight: 600; 
+            margin-left: 8px;
+        }
+        .badge.active { background: #d1f7d1; color: #0f5132; }
+        .badge.inactive { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Doc Agent Dashboard</h1>
+            <p>Automatic documentation generation for your repositories</p>
+            <div style="margin-top: 12px;">
+                <span>Server Status: </span>
+                <span class="status" id="serverStatus">Checking...</span>
+                <span style="margin-left: 20px;">Watched Repos: </span>
+                <span id="repoCount">0</span>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="section">
+                <h2>📁 Add Repository</h2>
+                <div class="form-group">
+                    <label for="repoPath">Repository Path:</label>
+                    <input type="text" id="repoPath" placeholder="/path/to/your/repo" />
+                </div>
+                <button class="btn primary" onclick="addRepository()">Add Repository</button>
+                <button class="btn" onclick="scanRepositories()">Auto Scan</button>
+            </div>
+
+            <div class="section">
+                <h2>⚡ Quick Actions</h2>
+                <button class="btn" onclick="refreshRepos()">🔄 Refresh</button>
+                <button class="btn" onclick="generateAllDocs()">📚 Generate All Docs</button>
+                <button class="btn" onclick="clearLogs()">🧹 Clear Logs</button>
+                <button class="btn danger" onclick="stopAllWatchers()">🛑 Stop All</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>📂 Watched Repositories</h2>
+            <div id="repoList">Loading...</div>
+        </div>
+
+        <div class="section">
+            <h2>📋 Activity Logs</h2>
+            <div class="logs" id="logs">
+                <div>🚀 Doc Agent Dashboard loaded</div>
+                <div>📊 Checking server status...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let eventSource;
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            checkServerStatus();
+            loadRepositories();
+            startLogStream();
+            
+            // Auto refresh every 30 seconds
+            setInterval(() => {
+                checkServerStatus();
+                loadRepositories();
+            }, 30000);
+        });
+
+        // Check server status
+        async function checkServerStatus() {
+            try {
+                const response = await fetch('/health');
+                const data = await response.json();
+                
+                document.getElementById('serverStatus').textContent = 'Online';
+                document.getElementById('serverStatus').className = 'status online';
+                document.getElementById('repoCount').textContent = data.watchedRepos.length;
+                
+                addLog(`✅ Server online - ${data.watchedRepos.length} repos watched`);
+            } catch (error) {
+                document.getElementById('serverStatus').textContent = 'Offline';
+                document.getElementById('serverStatus').className = 'status offline';
+                addLog(`❌ Server offline: ${error.message}`);
+            }
+        }
+
+        // Load repositories
+        async function loadRepositories() {
+            try {
+                const response = await fetch('/repos');
+                const data = await response.json();
+                
+                const repoList = document.getElementById('repoList');
+                
+                if (data.repos.length === 0) {
+                    repoList.innerHTML = '<p style="color: #656d76;">No repositories being watched. Add one above!</p>';
+                    return;
+                }
+                
+                repoList.innerHTML = data.repos.map(repo => `
+                    <div class="repo-card">
+                        <div class="repo-path">
+                            📁 ${repo.path}
+                            <span class="badge ${repo.isActive ? 'active' : 'inactive'}">
+                                ${repo.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                        </div>
+                        <div class="repo-config">
+                            Language: ${repo.config.defaultConfig?.language || 'en'} | 
+                            Scope: ${repo.config.defaultConfig?.scope || 'architecture'} |
+                            Max Files: ${repo.config.defaultConfig?.maxFiles || 5}
+                        </div>
+                        <button class="btn primary" onclick="generateDocs('${encodeURIComponent(repo.path)}')">
+                            📚 Generate Docs
+                        </button>
+                        <button class="btn danger" onclick="removeRepository('${encodeURIComponent(repo.path)}')">
+                            🗑️ Remove
+                        </button>
+                    </div>
+                `).join('');
+                
+            } catch (error) {
+                addLog(`❌ Failed to load repositories: ${error.message}`);
+            }
+        }
+
+        // Add repository
+        async function addRepository() {
+            const repoPath = document.getElementById('repoPath').value.trim();
+            
+            if (!repoPath) {
+                addLog('❌ Please enter a repository path');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/watch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ repoPath })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog(`✅ ${data.message}`);
+                    document.getElementById('repoPath').value = '';
+                    loadRepositories();
+                } else {
+                    addLog(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                addLog(`❌ Failed to add repository: ${error.message}`);
+            }
+        }
+
+        // Remove repository
+        async function removeRepository(repoPath) {
+            try {
+                const response = await fetch(`/watch/${repoPath}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog(`✅ ${data.message}`);
+                    loadRepositories();
+                } else {
+                    addLog(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                addLog(`❌ Failed to remove repository: ${error.message}`);
+            }
+        }
+
+        // Generate docs for specific repo
+        async function generateDocs(repoPath) {
+            try {
+                addLog(`🚀 Generating docs for ${decodeURIComponent(repoPath)}...`);
+                
+                const response = await fetch(`/generate/${repoPath}`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog(`✅ ${data.message}`);
+                } else {
+                    addLog(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                addLog(`❌ Failed to generate docs: ${error.message}`);
+            }
+        }
+
+        // Scan for repositories
+        async function scanRepositories() {
+            try {
+                addLog('🔍 Scanning for repositories with doc config...');
+                
+                const response = await fetch('/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ basePath: process.cwd() })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    addLog(`✅ ${data.message}`);
+                    loadRepositories();
+                } else {
+                    addLog(`❌ ${data.error}`);
+                }
+            } catch (error) {
+                addLog(`❌ Failed to scan: ${error.message}`);
+            }
+        }
+
+        // Refresh repositories
+        function refreshRepos() {
+            addLog('🔄 Refreshing repository list...');
+            loadRepositories();
+        }
+
+        // Generate docs for all repos
+        async function generateAllDocs() {
+            addLog('📚 Generating docs for all repositories...');
+            // This would trigger generation for all repos
+            // Implementation depends on server API
+        }
+
+        // Clear logs
+        function clearLogs() {
+            document.getElementById('logs').innerHTML = '<div>🧹 Logs cleared</div>';
+        }
+
+        // Stop all watchers
+        async function stopAllWatchers() {
+            if (confirm('Are you sure you want to stop watching all repositories?')) {
+                addLog('🛑 Stopping all watchers...');
+                // Implementation depends on server API
+            }
+        }
+
+        // Add log entry
+        function addLog(message) {
+            const logs = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = document.createElement('div');
+            logEntry.textContent = `[${timestamp}] ${message}`;
+            logs.appendChild(logEntry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        // Start log streaming (if implemented)
+        function startLogStream() {
+            // Could implement Server-Sent Events for real-time logs
+            addLog('📡 Log streaming initialized');
+        }
+
+        // Handle Enter key in repo path input
+        document.getElementById('repoPath').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addRepository();
+            }
+        });
+    </script>
+</body>
+</html>

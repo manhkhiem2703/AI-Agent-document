@@ -1,0 +1,73 @@
+{
+  "branches": {
+    "main": {
+      "generateDocs": true,
+      "language": "both",
+      "scope": "all",
+      "maxFiles": 10,
+      "maxChars": 20000,
+      "autoCommit": true,
+      "deployToPages": true
+    },
+    "develop": {
+      "generateDocs": true,
+      "language": "vi",
+      "scope": "architecture",
+      "maxFiles": 8,
+      "maxChars": 15000,
+      "autoCommit": true,
+      "deployToPages": false
+    },
+    "release/*": {
+      "generateDocs": true,
+      "language": "both",
+      "scope": "all",
+      "maxFiles": 12,
+      "maxChars": 25000,
+      "autoCommit": true,
+      "deployToPages": false
+    },
+    "feature/*": {
+      "generateDocs": true,
+      "language": "en",
+      "scope": "modules",
+      "maxFiles": 5,
+      "maxChars": 10000,
+      "autoCommit": false,
+      "deployToPages": false,
+      "onlyChanged": true
+    }
+  },
+  "defaultConfig": {
+    "generateDocs": false,
+    "language": "en",
+    "scope": "architecture",
+    "maxFiles": 5,
+    "maxChars": 8000,
+    "autoCommit": false,
+    "deployToPages": false
+  },
+  "ai": {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "fallbackProvider": "groq",
+    "fallbackModel": "llama-3.1-70b-versatile"
+  },
+  "paths": {
+    "include": [
+      "src/**",
+      "lib/**", 
+      "components/**",
+      "pages/**",
+      "utils/**",
+      "services/**"
+    ],
+    "exclude": [
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      "*.test.*",
+      "*.spec.*"
+    ]
+  }
+}
